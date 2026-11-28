@@ -1,3 +1,4 @@
+import { facadeKey } from './current.js';
 import { safeString, show } from './core/guard.js';
 import { Scope } from './node/scope.js';
 import type { Platform, Vinktar } from './client.js';
@@ -57,7 +58,7 @@ interface State {
 }
 
 export function createFacade(platform: Platform, warn: (message: string) => void): Facade {
-  const key = Symbol.for(`vinktar.${platform.name}.facade`);
+  const key = facadeKey(platform.name);
   const holder = globalThis as unknown as Record<symbol, State | undefined>;
   const state = (holder[key] ??= { client: null });
 

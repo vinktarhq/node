@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- `@vinktarhq/node/otel`: `vinktarSpanProcessor()` and `vinktarLogRecordProcessor()` put the scope's
+  user, device and session on OpenTelemetry spans and log records as `vinktar.user_id`,
+  `vinktar.device_id` and `vinktar.session_id`. A user set after the server span started reaches
+  that span as well. Exporting stays with the OpenTelemetry SDK, and there is still no runtime
+  dependency.
+- An error captured while an OpenTelemetry span is active carries its `trace_id` and `span_id`.
+
 ## 0.3.1
 
 - A client switched off with `enabled: false` no longer logs `inert: enabled is false` as a

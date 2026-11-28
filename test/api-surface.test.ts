@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import * as edge from '../src/edge.js';
 import * as facade from '../src/index.js';
+import * as otel from '../src/otel.js';
 import { Vinktar } from '../src/client.js';
 
 /**
@@ -54,6 +55,10 @@ describe('the public API surface', () => {
 
   it('exports the same surface from the edge entry', () => {
     expect(functions(edge as Record<string, unknown>)).toEqual(FACADE);
+  });
+
+  it('exports the two processors from the OpenTelemetry entry', () => {
+    expect(Object.keys(otel).sort()).toEqual(['vinktarLogRecordProcessor', 'vinktarSpanProcessor']);
   });
 
   it('carries every documented method on the class too', () => {

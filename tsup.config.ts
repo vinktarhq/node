@@ -3,7 +3,8 @@ import { defineConfig } from 'tsup';
 /**
  * ESM + CJS with declarations for every entry. `edge` is built for a platform with no `node:`
  * modules at all, so an edge bundler that resolves the `edge-light` / `workerd` condition never
- * sees `async_hooks`, `fs` or `zlib`. `scripts/postbuild.mjs` marks the source maps as SDK code
+ * sees `async_hooks`, `fs` or `zlib`. `otel` is built the same way and works beside either entry:
+ * it finds the client on `globalThis` instead of importing one. `scripts/postbuild.mjs` marks the source maps as SDK code
  * and strips embedded sources.
  *
  * The Node entries are SPLIT into shared chunks, not bundled one by one: the framework adapters
@@ -28,7 +29,7 @@ export default defineConfig([
     treeshake: true,
   },
   {
-    entry: { edge: 'src/edge.ts' },
+    entry: { edge: 'src/edge.ts', otel: 'src/otel.ts' },
     format: ['esm', 'cjs'],
     dts: true,
     sourcemap: true,
