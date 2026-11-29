@@ -44,6 +44,7 @@ throws into your code.** Everything the SDK cannot send is said out loud in the 
 - [Scopes and identity](#scopes-and-identity)
 - [Errors](#errors)
 - [Frameworks](#frameworks)
+- [OpenTelemetry](#opentelemetry)
 - [Serverless and edge](#serverless-and-edge)
 - [Shutting down](#shutting-down)
 - [Options](#options)
@@ -211,6 +212,64 @@ filter. If you already have a filter extending `BaseExceptionFilter`, call
 `captureNestException(exception, host)` from its `catch` instead.
 
 An error is reported once even when it passes through several layers.
+
+## OpenTelemetry
+
+Traces and logs reach Vinktar through the OpenTelemetry SDK and its own exporters. This package
+sends neither. It adds who they were for, so a trace or a log line opens next to the user, the visit
+and the errors it belongs to:
+
+```bash
+npm install @opentelemetry/sdk-node @opentelemetry/sdk-trace @opentelemetry/sdk-logs \
+  @opentelemetry/auto-instrumentations-node \
+  @opentelemetry/exporter-trace-otlp-proto @opentelemetry/exporter-logs-otlp-proto
+```
+
+```ts
+// instrumentation.ts, loaded before the application: node --import ./instrumentation.mjs app.mjs
+import { NodeSDK } from '@opentelemetry/sdk-node';
+import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
+import { BatchLogRecordProcessor } from '@opentelemetry/sdk-logs';
+import { BatchSpanProcessor } from '@opentelemetry/sdk-trace';
+import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-proto';
+import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-proto';
+import { vinktarLogRecordProcessor, vinktarSpanProcessor } from '@vinktarhq/node/otel';
+
+new NodeSDK({
+  instrumentations: [getNodeAutoInstrumentations()],
+  spanProcessors: [vinktarSpanProcessor(), new BatchSpanProcessor({ exporter: new OTLPTraceExporter() })],
+  logRecordProcessors: [vinktarLogRecordProcessor(), new BatchLogRecordProcessor({ exporter: new OTLPLogExporter() })],
+}).start();
+```
+
+```bash
+OTEL_SERVICE_NAME=api
+OTEL_EXPORTER_OTLP_ENDPOINT=https://in.vinktar.com
+OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+OTEL_EXPORTER_OTLP_HEADERS=X-Vinktar-Key=$VINKTAR_OTLP_KEY   # a secret key, kept on the server
+OTEL_METRICS_EXPORTER=none
+```
+
+Log lines written with pino are sent by its instrumentation. winston also needs
+`@opentelemetry/winston-transport` installed. `console.log` is not collected.
+
+The processors add `vinktar.user_id`, `vinktar.device_id` and `vinktar.session_id` from the scope.
+They use the client `init()` made, which may be made later, or the one you pass:
+`vinktarSpanProcessor(client)`. Without a client, or with no identity on the scope, they add
+nothing, and an attribute you set yourself is kept. They have no say in sampling. List each one
+before the processor that exports.
+
+A server span starts before the request's scope exists, and the user is often known only after
+authentication, so a span is stamped again when it ends and the request's root span gets the user
+too. What `withScope` sets inside a request stays off the root span, and a span with several jobs
+under it gets nobody's identity.
+
+`captureException` and `captureMessage` put the active span's `trace_id` and `span_id` on the error.
+That needs no processor, only OpenTelemetry running in the process.
+
+The example is for OpenTelemetry SDK 3. On SDK 2, import `BatchSpanProcessor` from
+`@opentelemetry/sdk-trace-base` and pass it the exporter itself. The processors work with SDK 1 to 3
+and import nothing, so they run on the edge as well.
 
 ## Serverless and edge
 

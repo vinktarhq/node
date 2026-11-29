@@ -13,6 +13,7 @@ import {
   TIMESTAMP_FUTURE_MS, TIMESTAMP_PAST_MS, type Level, LEVELS,
 } from './core/limits.js';
 import type { Logger } from './core/logger.js';
+import { activeSpan, HUB, idsOf } from './otel-api.js';
 import { capCombined, normalize, normalizeTags, type NormalizeOptions, type Props } from './core/normalize.js';
 import type { Entry } from './core/queue.js';
 import type { Category, DropReason } from './core/reports.js';
@@ -536,6 +537,11 @@ export class Vinktar {
     if (deviceId !== undefined) event['device_id'] = deviceId;
     if (sessionId !== undefined) event['session_id'] = sessionId;
     if (this.o.release !== '') event['release'] = this.o.release;
+    const span = idsOf(activeSpan());
+    if (span !== undefined) {
+      event['trace_id'] = span.traceId;
+      event['span_id'] = span.spanId;
+    }
     const tags = normalizeTags({ ...scope.tags, ...(hint.tags ?? {}) }, MAX_TAGS, MAX_TAG_KEY_BYTES, MAX_TAG_VALUE_BYTES, (key) =>
       this.logger.warn(`tag "${key}" dropped: at most ${MAX_TAGS} tags`),
     );
@@ -635,7 +641,10 @@ export class Vinktar {
       return undefined as T;
     }
 
-    return this.runIn(this.guarded(() => this.current().fork(), null) ?? this.blankScope(), work);
+    const child = this.guarded(() => this.current().fork(), null) ?? this.blankScope();
+    this.entering(child, false);
+
+    return this.runIn(child, work);
   }
 
   /**
@@ -646,6 +655,7 @@ export class Vinktar {
    */
   enterScope(): Scope {
     const fresh = this.freshScope();
+    this.entering(fresh, true);
     this.guarded(() => this.scopes.enter(fresh));
 
     return fresh;
@@ -653,12 +663,28 @@ export class Vinktar {
 
   /** @internal Run `work` in a fresh scope: the request boundary for adapters that wrap the handler. */
   isolate<T>(work: (scope: Scope) => T): T {
-    return this.runIn(this.freshScope(), work);
+    const fresh = this.freshScope();
+    this.entering(fresh, true);
+
+    return this.runIn(fresh, work);
   }
 
   /** @internal Run `work` with a scope an adapter already holds made current again. */
   within<T>(scope: Scope, work: () => T): T {
     return this.runIn(scope, work);
+  }
+
+  /** @internal False when closed or inert. */
+  isActive(): boolean {
+    return !this.closed && this.o.inert === null;
+  }
+
+  /** Tell the OpenTelemetry processors, where there are any, about a scope about to become current. */
+  private entering(scope: Scope, boundary: boolean): void {
+    this.guarded(() => {
+      const hub = (globalThis as Record<symbol, unknown>)[HUB] as { entered(client: Vinktar, scope: Scope, from: Scope, boundary: boolean): void } | undefined;
+      hub?.entered(this, scope, this.current(), boundary);
+    });
   }
 
   /**

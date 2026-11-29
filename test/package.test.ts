@@ -31,4 +31,9 @@ describe('package.json', () => {
     expect(root['workerd']).toBe('./dist/edge.js');
     expect(root['import']).toBe('./dist/index.js');
   });
+
+  it('ships the OpenTelemetry entry for import, require and types', () => {
+    const entry = (manifest['exports'] as Record<string, unknown>)['./otel'];
+    expect(entry).toEqual({ types: './dist/otel.d.ts', import: './dist/otel.js', require: './dist/otel.cjs' });
+  });
 });

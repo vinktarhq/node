@@ -49,11 +49,14 @@ jobs:
           node -e "const m=require('@vinktarhq/node/express'); if(typeof m.vinktarRequest!=='function') process.exit(1)"
           node -e "const m=require('@vinktarhq/node/fastify'); if(typeof m.vinktarFastify!=='function') process.exit(1)"
           node -e "const m=require('@vinktarhq/node/nest'); if(typeof m.VinktarExceptionFilter!=='function') process.exit(1)"
+          node -e "const m=require('@vinktarhq/node/otel'); if(typeof m.vinktarSpanProcessor!=='function') process.exit(1)"
+          node --input-type=module -e "const m=await import('@vinktarhq/node/otel'); if(typeof m.vinktarLogRecordProcessor!=='function') process.exit(1)"
           node -e "const m=require('@vinktarhq/node/edge'); if(typeof m.flushIfServerless!=='function') process.exit(1)"
           node --input-type=module -e "const m=await import('@vinktarhq/node'); if(typeof m.init!=='function') process.exit(1)"
           # An adapter must see the client the facade initialised: one runtime chunk, not a copy per entry.
           node -e "const m=require('@vinktarhq/node'); m.init({writeKey:'vnk_sk_smoke',fetch:async()=>new Response('{}',{status:202})}); const {vinktarRequest}=require('@vinktarhq/node/express'); vinktarRequest()({method:'GET',url:'/x',headers:{}},{statusCode:200},()=>{ if(m.scope().request===undefined) process.exit(1); }); m.close()"
           node --input-type=module -e "const m=await import('@vinktarhq/node'); m.init({writeKey:'vnk_sk_smoke',fetch:async()=>new Response('{}',{status:202})}); const {vinktarRequest}=await import('@vinktarhq/node/express'); vinktarRequest()({method:'GET',url:'/x',headers:{}},{statusCode:200},()=>{ if(m.scope().request===undefined) process.exit(1); }); await m.close()"
           node --conditions=edge-light -e "if(!require.resolve('@vinktarhq/node').endsWith('edge.js')) process.exit(1)"
-          # The edge build must not reach for a node: module.
+          # Neither the edge build nor the OpenTelemetry one may reach for a node: module.
           ! grep -E "from ['\"]node:|require\(['\"]node:" node_modules/@vinktarhq/node/dist/edge.js
+          ! grep -E "from ['\"]|require\(" node_modules/@vinktarhq/node/dist/otel.js
