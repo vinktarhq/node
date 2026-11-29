@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - `@vinktarhq/node/otel`: `vinktarSpanProcessor()` and `vinktarLogRecordProcessor()` put the scope's
   user, device and session on OpenTelemetry spans and log records as `vinktar.user_id`,

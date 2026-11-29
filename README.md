@@ -219,8 +219,14 @@ Traces and logs reach Vinktar through the OpenTelemetry SDK and its own exporter
 sends neither. It adds who they were for, so a trace or a log line opens next to the user, the visit
 and the errors it belongs to:
 
+```bash
+npm install @opentelemetry/sdk-node @opentelemetry/sdk-trace @opentelemetry/sdk-logs \
+  @opentelemetry/auto-instrumentations-node \
+  @opentelemetry/exporter-trace-otlp-proto @opentelemetry/exporter-logs-otlp-proto
+```
+
 ```ts
-// instrumentation.ts, loaded before the application
+// instrumentation.ts, loaded before the application: node --import ./instrumentation.mjs app.mjs
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 import { BatchLogRecordProcessor } from '@opentelemetry/sdk-logs';
@@ -243,6 +249,9 @@ OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 OTEL_EXPORTER_OTLP_HEADERS=X-Vinktar-Key=$VINKTAR_OTLP_KEY   # a secret key, kept on the server
 OTEL_METRICS_EXPORTER=none
 ```
+
+Log lines written with pino are sent by its instrumentation. winston also needs
+`@opentelemetry/winston-transport` installed. `console.log` is not collected.
 
 The processors add `vinktar.user_id`, `vinktar.device_id` and `vinktar.session_id` from the scope.
 They use the client `init()` made, which may be made later, or the one you pass:
